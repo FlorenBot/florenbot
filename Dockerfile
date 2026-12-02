@@ -1,32 +1,23 @@
-# ЭТАП 1: Сборка (Build)
 FROM golang:1.27-alpine AS builder
 
-RUN apk add --no-cache git gcc musl-dev
-
-WORKDIR /app
+WORKDIR /src
 
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
 
 COPY . .
 
-# Собираем оба бинарника в отдельную директорию вне исходников
-RUN mkdir -p /build && \
-    CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /build/bot ./bot && \
-    CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /build/backend ./backend
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /app/bot ./bot
 
+FROM alpine:3.21
 
-# ЭТАП 2: Финальный образ (Run)
-FROM alpine:latest
-
-RUN apk --no-cache add ca-certificates bash gnupg
+RUN apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app
+COPY --from=builder /app/bot /app/bot
 
-COPY --from=builder /build/bot /app/bot
-COPY --from=builder /build/backend /app/backend
-
-RUN printf '#!/usr/bin/env bash\nset -euo pipefail\n\n/app/backend &\nBACKEND_PID=$!\n\n/app/bot --skip &\nBOT_PID=$!\n\ntrap "kill -TERM $BACKEND_PID $BOT_PID 2>/dev/null || true; wait" SIGTERM SIGINT\n\nwait -n $BACKEND_PID $BOT_PID\nEXIT_CODE=$?\nkill -TERM $BACKEND_PID $BOT_PID 2>/dev/null || true\nwait\nexit $EXIT_CODE\n' > /entrypoint.sh && \
-    chmod +x /entrypoint.sh
-
-CMD ["/entrypoint.sh"]
+ENTRYPOINT ["/app/bot"]
+CMD ["--skip"]
