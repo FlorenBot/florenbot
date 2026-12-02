@@ -2,26 +2,26 @@ services:
   bot-backend:
     image: docker.io/egorluchiy/florenbot-backend:dev
     container_name: florenbot-backend
-    restart: always
+    restart: unless-stopped
     env_file:
       - .env
     depends_on:
       - mariadb
       - valkey
     ports:
-      - "5670:7777"
+      - "${BACKEND_PORT:-5670}:7777"
     environment:
-      SITE_KEY: ${SITE_KEY:-default}
+      SITE_KEY: ${SITE_KEY:-change-me-in-env}
       API_URL: ${API_URL:-http://localhost:5670}
       DB_HOST: mariadb
       DB_PORT: 3306
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_ENGINE: mysql
       CACHE_ENGINE: redis
-      REDIS_DB: 0
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       REDIS_ADDR: valkey:6379
       GODEBUG: netdns=go
       FORCE_IPV4: "true"
@@ -31,7 +31,7 @@ services:
   bot:
     image: docker.io/egorluchiy/florenbot:dev
     container_name: florenbot
-    restart: always
+    restart: unless-stopped
     env_file:
       - .env
     depends_on:
@@ -39,20 +39,20 @@ services:
       - valkey
       - bot-backend
     ports:
-      - "9200:7777"
+      - "${BOT_PORT:-9200}:7777"
     environment:
-      BOT_TOKEN: ${BOT_TOKEN}
+      BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env}
       DB_HOST: mariadb
       DB_PORT: 3306
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      CACHE_ENGINE: redis
-      REDIS_DB: 0
-      DEBUG: false
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_ENGINE: mysql
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      CACHE_ENGINE: redis
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       REDIS_ADDR: valkey:6379
+      DEBUG: ${DEBUG:-false}
       GODEBUG: netdns=go
       FORCE_IPV4: "true"
     deploy:
@@ -66,46 +66,46 @@ services:
   adminer:
     image: docker.io/library/adminer:latest
     container_name: florenbot_adminer
-    restart: always
+    restart: unless-stopped
     environment:
       ADMINER_DEFAULT_SERVER: mariadb
     ports:
-      - "7777:8080"
-    networks:
-      - florenbot
+      - "${ADMINER_PORT:-7777}:8080"
     depends_on:
       - mariadb
+    networks:
+      - florenbot
 
   mariadb:
     image: docker.io/mariadb:10.11
     container_name: florenbot_mariadb
-    restart: always
+    restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MARIADB_DATABASE: ${DB_NAME}
-      MARIADB_USER: ${DB_USER}
-      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: ${DB_NAME:?Set DB_NAME in .env}
+      MARIADB_USER: ${DB_USER:?Set DB_USER in .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
-      - "3306:3306"
+      - "${DB_PORT:-3306}:3306"
     volumes:
       - db_data:/var/lib/mysql
     networks:
       - florenbot
 
   valkey:
-    image: docker.io/valkey/valkey
+    image: docker.io/valkey/valkey:latest
     container_name: florenbot_valkey
-    restart: always
+    restart: unless-stopped
     command:
       - valkey-server
       - --bind
       - "0.0.0.0"
       - --requirepass
-      - ${REDIS_PASSWORD}
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       - --notify-keyspace-events
       - Ex
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - valkey_data:/data
     networks:
