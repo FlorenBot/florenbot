@@ -1,38 +1,34 @@
 package main
 
 import (
+	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
 
+	"florenbot/backend/engine/cache"
+	"florenbot/bot/bones"
+	"florenbot/bot/handlers"
+	admin_handlers "florenbot/bot/handlers/admin"
+	helpers "florenbot/bot/helpers"
+	"florenbot/bot/workers"
 	"florenbot/consts"
-	helpers "florenbot/helpers"
-
-	"flag"
-	"florenbot/bones"
-	cache "florenbot/engine/cache"
-	helper "florenbot/engine/helpers"
-	engine "florenbot/engine/mysql"
-	structs "florenbot/engine/structs"
-	"florenbot/handlers"
-	admin_handlers "florenbot/handlers/admin"
-	"fmt"
-	"runtime"
+	services "florenbot/services"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/joho/godotenv"
-
-	"florenbot/workers"
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
+	if err := godotenv.Load(); err != nil {
 		log.Println("env not found, using system environment variables")
 	}
+
 	verify := flag.Bool("skip", false, "Пропустить проверки валидации хеша")
 	version := flag.Bool("version", false, "Версия бота")
 	flag.Parse()
@@ -55,10 +51,16 @@ func main() {
 
 	log.Printf("ОС: %s, Архитектура: %s", runtime.GOOS, runtime.GOARCH)
 
-	time.Sleep(4 * time.Second)
+	backendURI := os.Getenv("BACKEND_URI")
+	if backendURI == "" {
+		backendURI = helpers.GetAPIURL()
+	}
 
-	engine.ConnectDB()
+	apiClient := services.NewHTTPService(backendURI, 10*time.Second)
+	apiClient.SetHeader("User-Agent", "Go-HTTP-Client")
+
 	cache.InitCache()
+	
 	go workers.RunPromoCleanupWorker()
 	go workers.ClanRemoveInviteCodeWorker()
 
@@ -85,12 +87,22 @@ func main() {
 
 	go func() {
 		for update := range updates {
+<<<<<<< HEAD
 
 			if update.CallbackQuery != nil {
 				handlers.HandleSquidCallback(bot, update.CallbackQuery)
 				continue
 			}
 			
+=======
+			if update.CallbackQuery != nil {
+				if update.CallbackQuery.Message != nil && update.CallbackQuery.Message.Time().Before(startTime) {
+					continue
+				}
+				continue
+			}
+
+>>>>>>> nightly
 			if update.Message == nil {
 				continue
 			}
@@ -100,81 +112,58 @@ func main() {
 			}
 
 			if update.Message.NewChatMembers != nil {
-				handleNewMembers(bot, update)
 				continue
 			}
 
-			go helper.IncrementMessageCount(uint64(update.Message.From.ID), update.Message.From.UserName, update.Message.From.FirstName)
-
-			handleMessage(bot, update.Message)
+			handleMessage(bot, update.Message, apiClient)
 		}
 	}()
 
 	<-quit
 	log.Println("🛑 Останавливаю бота...")
-	engine.CloseDB()
-	cache.ShutdownCache()
 }
 
-func handleMessage(bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
+func handleMessage(bot *tgbotapi.BotAPI, message *tgbotapi.Message, apiClient *services.HTTPService) {
 	text := message.Text
 	lowerText := strings.ToLower(text)
 
-
-
 	if strings.Contains(lowerText, "спасибо") {
 		log.Printf("Зафиксирована благодарность от @%s", message.From.UserName)
-		handlers.HandleThanks(bot, message)
+		handlers.HandleThanks(bot, message, apiClient)
 		return
 	}
 
 	if strings.HasPrefix(text, "/") || strings.HasPrefix(text, "!") {
-		handleCommands(bot, message)
+		handleCommands(bot, message, apiClient)
 	}
 }
 
-func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
+func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message, apiClient *services.HTTPService) {
 	parts := strings.Fields(message.Text)
 	if len(parts) == 0 {
 		return
 	}
 
-	command := strings.ToLower(parts[0][1:])
-	userID := uint64(message.From.ID)
-	chatID := uint64(message.Chat.ID)
-	parsed_chat_id := helpers.ParseChatID(uint64(chatID))
-
-	// 2. ПРОВЕРКА ОГРАНИЧЕНИЙ
-	// Если функция возвращает true — значит, команда запрещена для этого пользователя
-	
-	result, err := helper.IsCommandRestricted(userID, uint64(parsed_chat_id), command)
-	log.Printf("DEBUG: [IsCommandRestricted] Result: %v", result)
-	log.Printf("DEBUG: [IsCommandRestricted] Error: %v", err)
-
-	if err != nil {
-		log.Printf("DEBUG: [IsCommandRestricted] Ошибка БД: %v", err)
-	}
-
-	if result {
-		bot.Send(tgbotapi.NewMessage(int64(chatID), "🚫 Вам запрещено использовать эту команду. Обратитесь к администрации чата."))
+	command := strings.ToLower(strings.TrimLeft(parts[0], "/!"))
+	if command == "" {
 		return
 	}
 
-
 	switch command {
 	case "start":
-		handlers.HandleStart(bot, message)
+		handlers.HandleStart(bot, apiClient, message)
 	case "balance":
-		handlers.HandleBalance(bot, message)
+		handlers.HandleBalance(bot, apiClient, message)
 	case "pin":
 		admin_handlers.HandlePin(bot, message)
 	case "profile":
-		handlers.HandleProfile(bot, message)
+		handlers.HandleProfile(bot, apiClient, message)
 	case "casino":
-		handlers.HandleCasino(bot, message)
+		handlers.HandleCasino(bot, message, apiClient)
 	case "clan":
-		handlers.HandleClan(bot, message)
+		handlers.HandleClan(bot, message, apiClient)
 	case "roulette":
+<<<<<<< HEAD
 		handlers.HandleRoulette(bot, message)
 	case "squid":
 		handlers.HandleSquidInfo(bot, message)
@@ -182,50 +171,51 @@ func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
 		handlers.HandleCloseRoom(bot, message)
 	case "startsquid":
 		handlers.HandleStartSquid(bot, message)
+=======
+		handlers.HandleRoulette(bot, message, apiClient)
+>>>>>>> nightly
 	case "bones":
-		bones.HandleBones(bot, message)
+		bones.HandleBones(bot, message, apiClient)
 	case "q":
 		handlers.HandleQuit(bot, message)
 	case "top":
-		handlers.HandleTopMessages(bot, message)
+		handlers.HandleTopMessages(bot, apiClient, message)
 	case "topbal":
-		handlers.HandleTopBalance(bot, message)
+		handlers.HandleTopBalance(bot, apiClient, message)
 	case "givemoney":
 		admin_handlers.HandleGiveMoney(bot, message)
-	case "pay":
-		handlers.HandlePay(bot, message)
 	case "cloneroles":
 		admin_handlers.HandleCloneRoles(bot, message)
 	case "promo":
-		handlers.HandlePromo(bot, message)
+		handlers.HandlePromo(bot, message, apiClient)
 	case "info":
 		handlers.HandleInfo(bot, message)
 	case "msg":
 		admin_handlers.HandleSendMessage(bot, message)
 	case "bonus":
-		handlers.HandleBonus(bot, message)
-	case "vip": 
-		handlers.HandleVip(bot, message)
+		handlers.HandleBonus(bot, apiClient, message)
+	case "vip":
+		handlers.HandleVip(bot, apiClient, message)
 	case "rep":
-		handlers.HandleReputation(bot, message)
+		handlers.HandleReputation(bot, message, apiClient)
 	case "report":
-		handlers.HandleReport(bot, message)
+		handlers.HandleReport(bot, message, apiClient)
 	case "спасибо":
-		handlers.HandleThanks(bot, message)
+		handlers.HandleThanks(bot, message, apiClient)
 	case "ban":
-		admin_handlers.HandleBan(bot, message)
+		admin_handlers.HandleBan(bot, message, apiClient)
 	case "mute":
-		admin_handlers.HandleMute(bot, message)
+		admin_handlers.HandleMute(bot, message, apiClient)
 	case "unmute":
-		admin_handlers.HandleUnMute(bot, message)
+		admin_handlers.HandleUnMute(bot, message, apiClient)
 	case "restrict":
 		admin_handlers.HandleRestrictUserCmd(bot, message)
 	case "rr":
 		admin_handlers.HandleRemoveRole(bot, message)
 	case "del":
-		admin_handlers.HandleDeleteMessage(bot, message)
+		admin_handlers.HandleDeleteMessage(bot, message, apiClient)
 	case "kick":
-		admin_handlers.HandleKick(bot, message)
+		admin_handlers.HandleKick(bot, message, apiClient)
 	case "staff":
 		admin_handlers.HandleStaff(bot, message)
 	case "setrole":
@@ -235,7 +225,7 @@ func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
 	case "editrole":
 		admin_handlers.HandleEditRole(bot, message)
 	case "help":
-		handlers.HandleHelp(bot, message)
+		handlers.HandleHelp(bot, apiClient, message)
 	case "roles":
 		admin_handlers.HandleRoles(bot, message)
 	case "delrole":
@@ -243,7 +233,7 @@ func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
 	case "addowner":
 		admin_handlers.HandleAddOwner(bot, message)
 	case "stats":
-		admin_handlers.HandleStats(bot, message)
+		admin_handlers.HandleStats(bot, message,)
 	case "addadmin":
 		admin_handlers.HandleAddAdmin(bot, message)
 	case "addmoder":
@@ -261,49 +251,6 @@ func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message) {
 	case "squidall":
 		handlers.HandleSquidAll(bot, message)
 	default:
-		bot.Send(tgbotapi.NewMessage(message.Chat.ID, "❌ Неизвестная команда"))
-	}
-}
-
-func handleNewMembers(bot *tgbotapi.BotAPI, update tgbotapi.Update) {
-	for _, newUser := range update.Message.NewChatMembers {
-		user_id := uint64(newUser.ID)
-		chat_id := uint64(update.Message.Chat.ID)
-
-		// 1. Проверяем бан
-		isBanned := helper.IsUserBanned(user_id)
-		if isBanned {
-			bot.Request(tgbotapi.BanChatMemberConfig{
-				ChatMemberConfig: tgbotapi.ChatMemberConfig{
-					ChatID: int64(chat_id),
-					UserID: int64(user_id),
-				},
-			})
-			continue // Если забанен, не добавляем в БД
-		}
-
-		// 2. Добавляем или обновляем пользователя в таблице users
-		// Это нужно, чтобы у нас были актуальные FirstName/Username для отображения
-		user := structs.User{
-			ID:        user_id,
-			FirstName: newUser.FirstName,
-			Username:  newUser.UserName,
-		}
-		engine.DB.Save(&user) // Save создаст запись, если её нет, или обновит, если есть
-
-		// 3. Добавляем запись в таблицу members
-		// Используем FirstOrCreate, чтобы не дублировать запись, если юзер уже есть в этом чате
-		member := structs.Member{
-			ChatID: chat_id,
-			UserID: user_id,
-			RoleID: 2,
-		}
-
-		err := engine.DB.Where(structs.Member{ChatID: chat_id, UserID: user_id}).
-			FirstOrCreate(&member).Error
-
-		if err != nil {
-			log.Printf("Ошибка добавления пользователя в таблицу members: %v", err)
-		}
+		_, _ = bot.Send(tgbotapi.NewMessage(message.Chat.ID, "❌ Неизвестная команда"))
 	}
 }
