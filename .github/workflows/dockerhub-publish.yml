@@ -52,10 +52,24 @@ jobs:
             else
               TAG_NAME="${{ github.event.inputs.tag }}"
             fi
+
+            PUSH_LATEST="false"
+            if [ "$TAG_NAME" = "latest" ] || [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              PUSH_LATEST="true"
+            fi
+
             echo "VERSION=${TAG_NAME}" >> $GITHUB_OUTPUT
+            echo "PUSH_LATEST=${PUSH_LATEST}" >> $GITHUB_OUTPUT
             echo "CUSTOM_MSG=${{ github.event.inputs.message }}" >> $GITHUB_OUTPUT
           else
-            echo "VERSION=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+            REF_NAME="${{ github.ref_name }}"
+            PUSH_LATEST="false"
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              PUSH_LATEST="true"
+            fi
+
+            echo "VERSION=${REF_NAME}" >> $GITHUB_OUTPUT
+            echo "PUSH_LATEST=${PUSH_LATEST}" >> $GITHUB_OUTPUT
             echo "CUSTOM_MSG=" >> $GITHUB_OUTPUT
           fi
 
@@ -72,23 +86,15 @@ jobs:
           username: ${{ env.DOCKER_USER }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels)
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
-            type=raw,value=${{ steps.tag.outputs.VERSION }}
-
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ steps.tag.outputs.VERSION }}
+            ${{ steps.tag.outputs.PUSH_LATEST == 'true' && format('{0}:latest', env.IMAGE_NAME) || '' }}
 
       # --- ОТПРАВКА УВЕДОМЛЕНИЯ В TELEGRAM БОТ ---
       - name: Send Telegram Notification
