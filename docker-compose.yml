@@ -6,7 +6,7 @@ services:
       ports:
         - "5670:7777"
       envenvironment:
-        SIIE_KEY: ${SITE_KEY:-default}
+        APP_KEY: ${APP_KEY:-default}
         API_URL: ${API_URL:-http://localhost:5670}
      networks:
       - florenbot
