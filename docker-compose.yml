@@ -9,7 +9,7 @@ services:
       - mariadb
       - valkey
     ports:
-       - "7777:7777"
+       - "9200:7777"
     environment:
       BOT_TOKEN: ${BOT_TOKEN}
       DB_HOST: mariadb
