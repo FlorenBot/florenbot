@@ -70,7 +70,7 @@ services:
     environment:
       ADMINER_DEFAULT_SERVER: mariadb
     ports:
-      - "${ADMINER_PORT:-7777}:8080"
+      - "${ADMINER_PORT:-2222}:8080"
     depends_on:
       - mariadb
     networks:
