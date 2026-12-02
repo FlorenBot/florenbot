@@ -87,14 +87,11 @@ func main() {
 
 	go func() {
 		for update := range updates {
-<<<<<<< HEAD
-
 			if update.CallbackQuery != nil {
 				handlers.HandleSquidCallback(bot, update.CallbackQuery)
 				continue
 			}
 			
-=======
 			if update.CallbackQuery != nil {
 				if update.CallbackQuery.Message != nil && update.CallbackQuery.Message.Time().Before(startTime) {
 					continue
@@ -102,7 +99,6 @@ func main() {
 				continue
 			}
 
->>>>>>> nightly
 			if update.Message == nil {
 				continue
 			}
@@ -119,7 +115,6 @@ func main() {
 		}
 	}()
 
-	<-quit
 	log.Println("🛑 Останавливаю бота...")
 }
 
@@ -163,17 +158,13 @@ func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message, apiClient *
 	case "clan":
 		handlers.HandleClan(bot, message, apiClient)
 	case "roulette":
-<<<<<<< HEAD
-		handlers.HandleRoulette(bot, message)
+		handlers.HandleRoulette(bot, message, apiClient)
 	case "squid":
 		handlers.HandleSquidInfo(bot, message)
 	case "closesquid":
 		handlers.HandleCloseRoom(bot, message)
 	case "startsquid":
 		handlers.HandleStartSquid(bot, message)
-=======
-		handlers.HandleRoulette(bot, message, apiClient)
->>>>>>> nightly
 	case "bones":
 		bones.HandleBones(bot, message, apiClient)
 	case "q":

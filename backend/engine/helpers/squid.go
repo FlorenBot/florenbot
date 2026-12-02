@@ -3,7 +3,7 @@ package helpers
 import (
 	gorm "gorm.io/gorm"
 	"errors"
-	"florenbot/engine/structs"
+	"florenbot/backend/engine/structs"
 )
 
 func CreateSquidRoom(db *gorm.DB, room structs.SquidRooms) error {

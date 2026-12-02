@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	helpers "florenbot/engine/helpers"
-	std_helpers "florenbot/helpers"
+	helpers "florenbot/backend/engine/helpers"
+	std_helpers "florenbot/bot/helpers"
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"log"
 	structs "florenbot/backend/engine/structs"
