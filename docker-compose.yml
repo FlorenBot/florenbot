@@ -7,7 +7,7 @@ services:
       - .env
     depends_on:
       - mariadb
-      - redis
+      - valkey
     environment:
       BOT_TOKEN: ${BOT_TOKEN}
       DB_HOST: mariadb
