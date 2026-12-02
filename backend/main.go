@@ -80,8 +80,8 @@ func main() {
 	mux := http.NewServeMux()
 	routes.RegisterRoutes(mux, httpSvc)
 
-	addr := ":8080"
-	port := 8080
+	addr := ":7777"
+	port := 7777
 	if dbg {
 		log.Printf("[DEBUG][MAIN] Регистрация маршрутов завершена, запуск сервера на %s", addr)
 	}
