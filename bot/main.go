@@ -60,7 +60,7 @@ func main() {
 	apiClient.SetHeader("User-Agent", "Go-HTTP-Client")
 
 	cache.InitCache()
-	
+
 	go workers.RunPromoCleanupWorker()
 	go workers.ClanRemoveInviteCodeWorker()
 
@@ -88,14 +88,10 @@ func main() {
 	go func() {
 		for update := range updates {
 			if update.CallbackQuery != nil {
-				handlers.HandleSquidCallback(bot, update.CallbackQuery)
-				continue
-			}
-			
-			if update.CallbackQuery != nil {
 				if update.CallbackQuery.Message != nil && update.CallbackQuery.Message.Time().Before(startTime) {
 					continue
 				}
+				handlers.HandleSquidCallback(bot, update.CallbackQuery)
 				continue
 			}
 
@@ -115,7 +111,9 @@ func main() {
 		}
 	}()
 
+	<-quit
 	log.Println("🛑 Останавливаю бота...")
+	bot.StopReceivingUpdates()
 }
 
 func handleMessage(bot *tgbotapi.BotAPI, message *tgbotapi.Message, apiClient *services.HTTPService) {
@@ -224,7 +222,7 @@ func handleCommands(bot *tgbotapi.BotAPI, message *tgbotapi.Message, apiClient *
 	case "addowner":
 		admin_handlers.HandleAddOwner(bot, message)
 	case "stats":
-		admin_handlers.HandleStats(bot, message,)
+		admin_handlers.HandleStats(bot, message)
 	case "addadmin":
 		admin_handlers.HandleAddAdmin(bot, message)
 	case "addmoder":
