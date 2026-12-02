@@ -1,4 +1,16 @@
 services:
+  bot-backend:
+      image: docker.io/egorluchiy/florenbot-backend:dev
+      container_name: florenbot-backend
+      restart: always
+      ports:
+        - "5670:7777"
+      envenvironment:
+        SIIE_KEY: ${SITE_KEY:-default}
+        API_URL: ${API_URL:-http://localhost:5670}
+     networks:
+      - florenbot
+      
   bot:
     image: docker.io/egorluchiy/florenbot:dev
     container_name: florenbot
