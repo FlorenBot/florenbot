@@ -23,7 +23,7 @@ env:
   REGISTRY: docker.io
   IMAGE_NAME: egorluchiy/florenbot-backend
   DOCKER_USER: egorluchiy
-  DOCKERFILE_PATH: Dockerfile-Backend
+  DOCKERFILE_PATH: Dockerfile-backend
 
 jobs:
   build-and-push:
