@@ -1,6 +1,6 @@
 services:
   bot:
-    image: ghcr.io/florenbot/florenbot:latest
+    image: docker.io/egorluchiy/florenbot:dev
     container_name: florenbot
     restart: always
     env_file:
@@ -60,21 +60,21 @@ services:
     networks:
       - florenbot
 
-  redis:
-    image: docker.io/library/redis:alpine
-    container_name: florenbot_redis
+  valkey:
+    image: docker.io/valkey/valkey
+    container_name: florenbot_valkey
     restart: always
-    command: ["redis-server", "--bind", "0.0.0.0", "--requirepass", "${REDIS_PASSWORD}", "--notify-keyspace-events", "Ex"]
+    command: ["valkey-server", "--bind", "0.0.0.0", "--requirepass", "${REDIS_PASSWORD}", "--notify-keyspace-events", "Ex"]
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
+      - valkey_data:/data
     networks:
       - florenbot
 
 volumes:
   db_data:
-  redis_data:
+  valkey_data:
 
 networks:
   florenbot:
