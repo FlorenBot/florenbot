@@ -14,7 +14,7 @@ import (
 func RegisterRoutes(mux *http.ServeMux, httpSvc *services.HTTPService) {
 	mux.Handle("/docs/", http.StripPrefix("/docs", httpSwagger.WrapHandler))
 
-	fmt.Println("Swagger запущен на http://localhost:8080/docs")
+	fmt.Println("Swagger запущен на http://localhost:7777/docs")
 
 	standard := handlers.NewStandardHandler(httpSvc)
 	standard.Register(mux)
